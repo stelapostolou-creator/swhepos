@@ -17,8 +17,8 @@
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/sql-wasm.js"></script>
 <script src="lib/proj4.js"></script>
-<script src="hepos.js"></script>
-<script src="hepos_grids.js"></script>
+<script src="hepos.js?v=20261124"></script>
+<script src="hepos_grids.js?v=20261124"></script>
 <script src="swmaps.js"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
@@ -316,14 +316,21 @@
     var colorByLayer={};
     model.layers.forEach(function(l){ colorByLayer[l.name]=(l.color && l.color!=='#e0353a')?l.color:GEOM_DEFAULT[l.geomType]||'#e0353a'; });
     var applyZ=document.getElementById('chkGeoid').checked;
+    var bad=0, badErr=null;
     model.features.forEach(function(f){
       f.color = colorByLayer[f.layer] || GEOM_DEFAULT[f.geomType] || '#e0353a';
       f.pts.forEach(function(p){
         var h = (p.elv!=null? p.elv : 0);
-        if(gridsOK){ var e=HEPOS.toEGSA87(p.lat,p.lon,h,applyZ); p.x=e.x; p.y=e.y; p.z=e.z; }
+        if(gridsOK){
+          // Έξω από τα grids HEPOS (π.χ. 0,0 χωρίς fix) το hepos.js πετά σφάλμα: το σημείο
+          // μένει χωρίς ΕΓΣΑ87 και μετριέται, αντί να πάρει σιωπηλά λάθος τιμές.
+          try{ var e=HEPOS.toEGSA87(p.lat,p.lon,h,applyZ); p.x=e.x; p.y=e.y; p.z=e.z; }
+          catch(err){ p.x=p.y=p.z=null; bad++; badErr=err; }
+        }
         else { p.x=p.y=p.z=null; }
       });
     });
+    model.__bad=bad; model.__badErr=badErr;
     var pc=0;
     model.features.forEach(function(f){ if(f.geomType==='POINT'){ f.pts.forEach(function(p){ pc++; p.__id=f.name||('p'+pc); }); } });
   }
@@ -335,9 +342,19 @@
     renderSummary(); renderLayers(); renderMap();
     document.getElementById('btnDxf').disabled=false;
     document.getElementById('btnCsv').disabled=false;
-    setStatus((model.__fname||'')+(gridsOK?'':' · grids…'), gridsOK?'':'err');
+    setModelStatus();
   }
-  function retransform(){ transformModel(); renderMap(); if(model) setStatus(model.__fname||'', gridsOK?'':'err'); }
+  function setModelStatus(){
+    var s=model.__fname||'';
+    if(!gridsOK) return setStatus(s+' · grids…','err');
+    if(model.__bad){
+      var e=model.__badErr;
+      return setStatus(s+' · ⚠ '+model.__bad+' σημεία χωρίς ΕΓΣΑ87: '+
+        ((e&&e.code==='HEPOS_OUTSIDE')?'έξω από την κάλυψη HEPOS (Ελλάδα)':(e?e.message:'')),'err');
+    }
+    setStatus(s,'');
+  }
+  function retransform(){ transformModel(); renderMap(); if(model) setModelStatus(); }
 
   function renderSummary(){
     if(!model){ document.getElementById('summary').innerHTML='<span class="pill">καμία φόρτωση</span>'+(computed.length?('<span class="pill"><b>'+computed.length+'</b> σημεία χάραξης</span>'):''); return; }

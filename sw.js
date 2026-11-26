@@ -1,7 +1,7 @@
 /* SWHepos service worker — offline app shell (by ZS-Top) */
-var CACHE = 'swhepos-v21';
+var CACHE = 'swhepos-v22';
 var SHELL = [
-  './', './index.html', './swmaps.js', './hepos.js', './hepos_grids.js',
+  './', './index.html', './swmaps.js', './hepos.js?v=20261124', './hepos_grids.js?v=20261124',
   './manifest.webmanifest', './assets/zstop-logo.png', './assets/aviyaan-logo.png', './assets/softwel-logo.png',
   './icon-192.png', './icon-512.png',
   './lib/leaflet.js', './lib/leaflet.css', './lib/proj4.js',
